@@ -1,0 +1,51 @@
+{
+  "entities": {
+    "users": {
+      "title": "User Profile",
+      "description": "Stores user balance, stats, and task progress.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Telegram user ID" },
+        "balance": { "type": "number", "description": "Current balance in USD" },
+        "adsWatched": { "type": "number", "description": "Total ads watched" },
+        "referrals": { "type": "number", "description": "Total friends invited" },
+        "lastClaim": { "type": "string", "format": "date-time", "description": "Last daily bonus claim" },
+        "tasks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "completed": { "type": "boolean" }
+            }
+          }
+        }
+      },
+      "required": ["uid", "balance", "adsWatched", "referrals"]
+    },
+    "withdrawals": {
+      "title": "Withdrawal Request",
+      "description": "Stores payout requests from users.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "amount": { "type": "number" },
+        "method": { "type": "string" },
+        "address": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "amount", "method", "address", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "users",
+      "description": "User specific data"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": "withdrawals",
+      "description": "Payout requests"
+    }
+  }
+}

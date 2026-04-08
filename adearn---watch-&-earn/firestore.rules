@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (Telegram UID)
+    // Fields:
+    //   - uid: string (required) - Telegram UID
+    //   - balance: number (required) - Current balance
+    //   - adsWatched: number (required) - Total ads watched
+    //   - referrals: number (required) - Total referrals
+    //   - lastClaim: string (optional) - ISO date
+    //   - tasks: list (optional) - List of task objects {id: string, completed: bool}
+    //
+    // Collection: withdrawals
+    // Document ID: auto-generated
+    // Fields:
+    //   - uid: string (required) - User who requested
+    //   - amount: number (required) - Amount to withdraw
+    //   - method: string (required) - Payout method
+    //   - address: string (required) - Wallet address
+    //   - status: string (required) - pending/approved/rejected
+    //   - createdAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "derarrr599@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'balance', 'adsWatched', 'referrals']) &&
+             data.uid is string &&
+             data.balance is number && data.balance >= 0 &&
+             data.adsWatched is number && data.adsWatched >= 0 &&
+             data.referrals is number && data.referrals >= 0;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.keys().hasAll(['uid', 'amount', 'method', 'address', 'status', 'createdAt']) &&
+             data.uid == request.auth.uid &&
+             data.amount is number && data.amount >= 10 &&
+             data.method in ['USDT (BEP-20)', 'TON Wallet', 'PayPal'] &&
+             data.address is string && data.address.size() > 5 && data.address.size() < 200 &&
+             data.status == 'pending' &&
+             data.createdAt is timestamp;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data) && request.resource.data.uid == resource.data.uid) || isAdmin();
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow read: if isAuthenticated() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidWithdrawal(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}
